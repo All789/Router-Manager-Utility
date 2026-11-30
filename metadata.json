@@ -1,0 +1,6 @@
+{
+  "name": "Router Admin Setup & WiFi Speed Test",
+  "description": "Comprehensive router gateway detection, one-click admin page access, internet speed test (download, upload, ping, jitter), router credentials vault, and Android Play Store publication toolkit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

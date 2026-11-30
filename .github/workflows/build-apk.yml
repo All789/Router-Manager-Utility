@@ -1,0 +1,36 @@
+name: Build Single Versioned APK (v1.0.0)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-single-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build Single Universal Release APK & Copy Outside Android Root
+        run: |
+          gradle exportSingleApkOutsideRoot
+          ls -lh ../apk-releases/RouterManagerUtility-v1.0.0.apk
+
+      - name: Upload Single APK Artifact (RouterManagerUtility-v1.0.0.apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RouterManagerUtility-v1.0.0.apk
+          path: apk-releases/RouterManagerUtility-v1.0.0.apk

@@ -1,0 +1,10 @@
+versionName=1.0.0
+versionCode=1
+requestedPackageName=com.ismailtg.Router-Manager-Utility
+androidPackageName=com.ismailtg.router_manager_utility
+developer=Ismail Nurul Islam
+country=Bangladesh
+email=ranahossain82@gmail.com
+website=https://ismailtgdeveloper.blogspot.com
+apkFile=RouterManagerUtility-v1.0.0.apk
+outputDir=../apk-releases
