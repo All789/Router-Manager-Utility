@@ -3,10 +3,10 @@ import { Copy, Check, Download, PackageCheck, AlertCircle, FolderOutput } from '
 import { buildZipBlob } from '../utils/zipBuilder';
 import { DEVELOPER_INFO } from '../data/privacyPolicy';
 
-type CodeTabKey = 'gradle' | 'viewmodel' | 'network' | 'speedtest' | 'compose' | 'workflow' | 'script';
+type CodeTabKey = 'properties' | 'gradle' | 'viewmodel' | 'network' | 'speedtest' | 'compose' | 'workflow' | 'script';
 
 export function AndroidCodeExport() {
-  const [activeCodeFile, setActiveCodeFile] = useState<CodeTabKey>('gradle');
+  const [activeCodeFile, setActiveCodeFile] = useState<CodeTabKey>('properties');
   const [copied, setCopied] = useState(false);
   const [versionName, setVersionName] = useState(DEVELOPER_INFO.versionName);
   const [versionCode, setVersionCode] = useState(DEVELOPER_INFO.versionCode);
@@ -16,16 +16,34 @@ export function AndroidCodeExport() {
   const sanitizedVersion = versionName.trim().replace(/[^a-zA-Z0-9._-]/g, '') || '1.0.0';
   const apkFilename = `RouterManagerUtility-v${sanitizedVersion}.apk`;
 
+  const gradlePropertiesContent = `# Project-wide Gradle settings.
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+org.gradle.parallel=true
+org.gradle.caching=true
+
+# Enable AndroidX & Jetifier (Fixes checkReleaseAarMetadata AndroidX runtime classpath errors)
+android.useAndroidX=true
+android.enableJetifier=true
+
+kotlin.code.style=official
+android.nonTransitiveRClass=true`;
+
+  const rootGradleContent = `plugins {
+    id("com.android.application") version "8.5.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.0" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0" apply false
+}`;
+
   const gradleContent = `plugins {
-    id("com.android.application") version "8.5.2"
-    id("org.jetbrains.kotlin.android") version "2.0.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     // Normalized from ${DEVELOPER_INFO.requestedPackageName} (Android package IDs cannot contain hyphens)
     namespace = "${DEVELOPER_INFO.androidPackageName}"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "${DEVELOPER_INFO.androidPackageName}"
@@ -87,14 +105,18 @@ tasks.register<Copy>("exportSingleApkOutsideRoot") {
 }
 
 dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+    implementation("androidx.activity:activity-compose:1.9.0")
+
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 }`;
 
   const viewModelCode = `package ${DEVELOPER_INFO.androidPackageName}.ui
@@ -601,6 +623,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
@@ -631,9 +656,14 @@ cp -f "app/build/outputs/apk/release/\${APK_NAME}" "\${OUTPUT_DIR}/\${APK_NAME}"
 echo "Single APK ready outside project root: \${OUTPUT_DIR}/\${APK_NAME}"`;
 
   const codeSnippets: Record<CodeTabKey, { filename: string; code: string; desc: string }> = {
+    properties: {
+      filename: 'gradle.properties',
+      desc: 'Enables android.useAndroidX=true and android.enableJetifier=true to prevent checkReleaseAarMetadata AndroidX classpath failures.',
+      code: gradlePropertiesContent,
+    },
     gradle: {
       filename: 'app/build.gradle.kts',
-      desc: `Package: ${DEVELOPER_INFO.androidPackageName} · versionName="${sanitizedVersion}" · Single APK output: ${outsideDir}/${apkFilename}`,
+      desc: `Package: ${DEVELOPER_INFO.androidPackageName} · compileSdk 35 · versionName="${sanitizedVersion}" · Single APK output: ${outsideDir}/${apkFilename}`,
       code: gradleContent,
     },
     viewmodel: {
@@ -784,6 +814,8 @@ include(":app")`;
 
     const zipBlob = buildZipBlob([
       { path: 'VERSION.txt', content: `versionName=${sanitizedVersion}\nversionCode=${versionCode}\npackage=${DEVELOPER_INFO.androidPackageName}\nrequestedPackage=${DEVELOPER_INFO.requestedPackageName}\ndeveloper=${DEVELOPER_INFO.name}\nemail=${DEVELOPER_INFO.email}\nwebsite=${DEVELOPER_INFO.website}\napkFile=${apkFilename}\noutputDir=${outsideDir}\n` },
+      { path: 'gradle.properties', content: gradlePropertiesContent },
+      { path: 'build.gradle.kts', content: rootGradleContent },
       { path: 'settings.gradle.kts', content: settingsGradle },
       { path: 'build_single_apk.sh', content: buildScriptCode },
       { path: '.github/workflows/build-apk.yml', content: workflowCode },
