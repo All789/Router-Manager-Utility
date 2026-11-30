@@ -1,39 +1,66 @@
-name: Build Single Versioned APK (v1.0.0)
+
+name: Build Single Universal APK (v1.0.0)
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-single-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-single-apk:
+    name: Build Universal Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
     defaults:
       run:
         working-directory: android-app
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up JDK 21
+        uses: actions/setup-java@v6
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
+          cache: gradle
+          cache-dependency-path: android-app/**/*.gradle*
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: current
 
-      - name: Build Single Universal Release APK & Copy Outside Android Root
+      - name: Build Single Universal Release APK
         run: |
-          gradle exportSingleApkOutsideRoot
+          gradle --no-daemon exportSingleApkOutsideRoot
+
+          echo "Checking APK file..."
+
+          test -s ../apk-releases/RouterManagerUtility-v1.0.0.apk
+
+          echo "APK successfully generated!"
+
           ls -lh ../apk-releases/RouterManagerUtility-v1.0.0.apk
 
-      - name: Upload Single APK Artifact (RouterManagerUtility-v1.0.0.apk)
-        uses: actions/upload-artifact@v5
+      - name: Upload Single APK Artifact
+        uses: actions/upload-artifact@v7
         with:
-          name: RouterManagerUtility-v1.0.0.apk
+          name: RouterManagerUtility-v1.0.0
           path: apk-releases/RouterManagerUtility-v1.0.0.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
